@@ -3061,5 +3061,80 @@ requestAnimationFrame(moveNavPill);
     document.addEventListener("click", openChannelsSection, false);
   })();
 </script>
+  // Paste in Console (F12) on footime.dpdns.org to inspect header/nav buttons & images
+console.log("Header/Nav items:", Array.from(document.querySelectorAll("header *, nav *, [class*='nav' i], [class*='bar' i], [class*='header' i]"))
+  .filter(el => /chaine|channel|arena|live|replay/i.test(el.textContent || "") || el.tagName === "IMG" || el.tagName === "SVG")
+  .slice(0, 30)
+  .map(el => ({
+    tag: el.tagName,
+    id: el.id,
+    cls: el.className,
+    txt: (el.textContent || "").trim().slice(0, 40)
+  }))
+);
+  <script id="al-force-ui-fix">
+  (function () {
+    "use strict";
+
+    function cleanHeaderImages() {
+      const candidates = document.querySelectorAll(
+        "header img, nav img, [class*='brand' i] img, [class*='logo' i] img, [class*='header' i] img"
+      );
+      candidates.forEach((img) => {
+        if (img.closest("#part-12-big-matches-strip") || img.closest("#alReplaysGrid")) return;
+        img.style.setProperty("display", "none", "important");
+        img.style.setProperty("width", "0", "important");
+        img.style.setProperty("height", "0", "important");
+        img.remove();
+      });
+    }
+
+    function forceOpenChannelsTarget() {
+      const targets = [
+        document.getElementById("part-16-channels-hub"),
+        document.getElementById("alChannelsGrid"),
+        ...Array.from(document.querySelectorAll("[id*='chaine' i], [id*='channel' i], [data-tab*='chaine' i], [data-tab*='channel' i], [data-section*='chaine' i], [data-section*='channel' i]"))
+      ].filter(Boolean);
+
+      let openedEl = null;
+      targets.forEach((el) => {
+        el.hidden = false;
+        el.classList.remove("hidden", "d-none", "is-hidden", "hide");
+        if (window.getComputedStyle(el).display === "none") {
+          el.style.setProperty("display", "block", "important");
+        }
+        el.style.setProperty("opacity", "1", "important");
+        el.style.setProperty("visibility", "visible", "important");
+        if (!openedEl) openedEl = el;
+      });
+
+      if (openedEl) {
+        openedEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    document.addEventListener(
+      "click",
+      function (ev) {
+        const el = ev.target && ev.target.closest
+          ? ev.target.closest("button, a, [role='tab'], [role='button'], div, span, li")
+          : null;
+        if (!el || el.closest("input, textarea, select")) return;
+
+        const txt = (el.textContent || "").trim().toLowerCase();
+        if (txt === "chaines tv" || txt.includes("chaine") || txt.includes("channel")) {
+          forceOpenChannelsTarget();
+        }
+      },
+      true
+    );
+
+    const mo = new MutationObserver(cleanHeaderImages);
+    mo.observe(document.documentElement, { childList: true, subtree: true });
+
+    window.addEventListener("load", cleanHeaderImages);
+    cleanHeaderImages();
+  })();
+</script>
 </body>
 </html>
