@@ -1836,5 +1836,261 @@ requestAnimationFrame(moveNavPill);
       renderClock();
     })();
   </script>
+  <!-- =====================================================================
+         ARENA LIVE — PART 18 / 27: PINNED FAVORITES & EMBED LINK CHECKER
+         ===================================================================== -->
+    <section id="part-18-favorites-checker" class="al-panel" aria-label="Pinned Favorites & Embed Link Checker">
+      <div class="al-panel-head">
+        <h2>Pinned Favorites &amp; Embed Link Checker</h2>
+        <span class="al-badge">Part 18 / 27</span>
+      </div>
+
+      <div class="al-panel-body">
+        <div class="al-panel" style="background: var(--al-bg-card); box-shadow: none;">
+          <div class="al-panel-head">
+            <h3>Save Quick Stream / Replay Slot</h3>
+            <span class="al-badge">Favorites</span>
+          </div>
+
+          <div class="al-panel-body">
+            <div class="al-params-grid">
+              <div class="al-field">
+                <label for="alP18SlotLabel">Slot Name</label>
+                <input
+                  type="text"
+                  id="alP18SlotLabel"
+                  class="al-input"
+                  placeholder="e.g. Derby HD / Match Replay"
+                />
+              </div>
+
+              <div class="al-field">
+                <label for="alP18SlotUrl">Stream or Replay URL (https://...)</label>
+                <input
+                  type="url"
+                  id="alP18SlotUrl"
+                  class="al-input"
+                  placeholder="https://example.com/embed/slot"
+                />
+              </div>
+            </div>
+
+            <div class="al-row">
+              <div class="al-btn-group">
+                <button type="button" class="al-btn is-active" id="alP18SaveSlotBtn">Pin Slot</button>
+                <button type="button" class="al-btn" id="alP18ClearSlotsBtn">Clear Pinned</button>
+              </div>
+
+              <span id="alP18Status" style="font-size: 0.78rem; font-family: var(--al-mono); color: var(--al-purple-400);">
+                Part 18 / 27 ready — Favorites &amp; link checker active.
+              </span>
+            </div>
+
+            <div class="al-channels-grid" id="alP18PinnedGrid"></div>
+          </div>
+        </div>
+
+        <div class="al-panel" style="background: var(--al-bg-card); box-shadow: none;">
+          <div class="al-panel-head">
+            <h3>Quick URL Safety &amp; Protocol Check</h3>
+            <span class="al-badge">Validator</span>
+          </div>
+
+          <div class="al-panel-body">
+            <div class="al-form-row">
+              <input
+                type="text"
+                id="alP18CheckInput"
+                class="al-input"
+                placeholder="Paste URL to check protocol & load into studio..."
+                aria-label="URL to validate"
+              />
+              <button type="button" class="al-btn is-active" id="alP18CheckBtn">Validate &amp; Load</button>
+            </div>
+
+            <div id="alP18CheckResult" style="font-size: 0.78rem; font-family: var(--al-mono); color: var(--al-text-muted);">
+              Waiting for URL check. Only http:// or https:// URLs are loaded into #alMainPlayer.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  <script id="al-part-18-script">
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "arena_live_p18_pinned_slots_v1";
+
+      const slotLabelInput = document.getElementById("alP18SlotLabel");
+      const slotUrlInput = document.getElementById("alP18SlotUrl");
+      const saveSlotBtn = document.getElementById("alP18SaveSlotBtn");
+      const clearSlotsBtn = document.getElementById("alP18ClearSlotsBtn");
+      const pinnedGrid = document.getElementById("alP18PinnedGrid");
+      const statusEl = document.getElementById("alP18Status");
+
+      const checkInput = document.getElementById("alP18CheckInput");
+      const checkBtn = document.getElementById("alP18CheckBtn");
+      const checkResult = document.getElementById("alP18CheckResult");
+
+      const mainPlayer = document.getElementById("alMainPlayer");
+      const studioTitle = document.getElementById("alStudioTitle");
+
+      function isSafeHttpUrl(val) {
+        if (!val) return false;
+        const trimmed = val.trim();
+        return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
+      }
+
+      function readPinnedSlots() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function writePinnedSlots(list) {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch (err) {
+          // Ignore storage quota errors
+        }
+      }
+
+      function tuneSlot(label, url) {
+        const safeUrl = isSafeHttpUrl(url) ? url.trim() : "about:blank";
+        if (studioTitle) {
+          studioTitle.textContent = "Arena Live — " + label;
+        }
+        if (mainPlayer) {
+          mainPlayer.setAttribute("src", safeUrl);
+        }
+        if (statusEl) {
+          statusEl.textContent = "Loaded pinned slot: " + label;
+        }
+        const studioEl = document.getElementById("studio");
+        if (studioEl) {
+          studioEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      function renderPinnedSlots() {
+        if (!pinnedGrid) return;
+        const items = readPinnedSlots();
+        pinnedGrid.innerHTML = "";
+
+        if (!items.length) {
+          const emptyNote = document.createElement("div");
+          emptyNote.style.fontSize = "0.78rem";
+          emptyNote.style.fontFamily = "var(--al-mono)";
+          emptyNote.style.color = "var(--al-text-muted)";
+          emptyNote.textContent = "No pinned slots yet. Add a favorite channel or replay above.";
+          pinnedGrid.appendChild(emptyNote);
+          return;
+        }
+
+        items.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "al-ch-card";
+
+          const topWrap = document.createElement("div");
+          const topRow = document.createElement("div");
+          topRow.className = "al-ch-top";
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "al-ch-name";
+          nameSpan.textContent = item.label || "Pinned Feed";
+
+          const tagSpan = document.createElement("span");
+          tagSpan.className = "al-ch-q";
+          tagSpan.textContent = "PINNED";
+
+          topRow.appendChild(nameSpan);
+          topRow.appendChild(tagSpan);
+
+          const metaDiv = document.createElement("div");
+          metaDiv.className = "al-ch-meta";
+          metaDiv.textContent = item.url || "about:blank";
+
+          topWrap.appendChild(topRow);
+          topWrap.appendChild(metaDiv);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "al-btn";
+          btn.textContent = "Open Slot";
+          btn.addEventListener("click", function () {
+            tuneSlot(item.label || "Pinned Feed", item.url || "about:blank");
+          });
+
+          card.appendChild(topWrap);
+          card.appendChild(btn);
+          pinnedGrid.appendChild(card);
+        });
+      }
+
+      if (saveSlotBtn) {
+        saveSlotBtn.addEventListener("click", function () {
+          const label = ((slotLabelInput && slotLabelInput.value) || "").trim();
+          const url = ((slotUrlInput && slotUrlInput.value) || "").trim();
+
+          if (!label) {
+            if (statusEl) statusEl.textContent = "Enter a slot name before pinning.";
+            return;
+          }
+
+          const safeUrl = isSafeHttpUrl(url) ? url : "about:blank";
+          const current = readPinnedSlots();
+          current.unshift({ label: label, url: safeUrl });
+          writePinnedSlots(current.slice(0, 12));
+          renderPinnedSlots();
+
+          if (slotLabelInput) slotLabelInput.value = "";
+          if (slotUrlInput) slotUrlInput.value = "";
+          if (statusEl) {
+            statusEl.textContent = "Pinned slot: " + label;
+          }
+        });
+      }
+
+      if (clearSlotsBtn) {
+        clearSlotsBtn.addEventListener("click", function () {
+          writePinnedSlots([]);
+          renderPinnedSlots();
+          if (statusEl) {
+            statusEl.textContent = "Cleared all pinned slots.";
+          }
+        });
+      }
+
+      if (checkBtn && checkInput && checkResult) {
+        checkBtn.addEventListener("click", function () {
+          const candidate = checkInput.value.trim();
+          if (!isSafeHttpUrl(candidate)) {
+            checkResult.style.color = "var(--al-red-400)";
+            checkResult.textContent =
+              "Rejected: URL must start with https:// or http:// and contain no spaces.";
+            return;
+          }
+
+          checkResult.style.color = "var(--al-purple-400)";
+          checkResult.textContent = "Valid URL -> Loading into #alMainPlayer: " + candidate;
+
+          if (mainPlayer) {
+            mainPlayer.setAttribute("src", candidate);
+          }
+          if (studioTitle) {
+            studioTitle.textContent = "Arena Live — Custom Feed";
+          }
+        });
+      }
+
+      renderPinnedSlots();
+    })();
+  </script>
 </body>
 </html>
