@@ -2950,5 +2950,116 @@ requestAnimationFrame(moveNavPill);
     word-break: break-all;
   }
 </style>
+  <style id="al-fix-ui-script-style">
+  /* 1. Hide extra logo image inside brand & keep clean Arena Live text */
+  .footime-logo,
+  .al-brand-icon,
+  .al-logo-img {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  /* 2. Prevent clipped text/elements near bottom nav on mobile */
+  #part-17-servers-clock,
+  #part-18-favorites-checker,
+  #part-19-server-replays,
+  #part-20-anti-pub-shield {
+    overflow: visible !important;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 3. Clean Replay Grid styling so replay items look like proper cards */
+  #alReplaysGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    margin-top: 12px;
+  }
+
+  .al-replay-item {
+    background: var(--al-bg-card, #181b24);
+    border: 1px solid var(--al-border-subtle, rgba(255, 255, 255, 0.09));
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .al-replay-frame {
+    aspect-ratio: 16 / 9;
+    background: #090b10;
+    width: 100%;
+  }
+
+  .al-replay-frame iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+
+  .al-replay-info {
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .al-replay-comp {
+    font-size: 0.72rem;
+    color: var(--al-purple-400, #c084fc);
+    font-family: var(--al-mono, monospace);
+  }
+
+  .al-replay-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+</style>
+
+<script id="al-fix-ui-actions">
+  (function () {
+    "use strict";
+
+    // Remove any logo <img> inside .footime-brand so only Arena Live remains
+    document.querySelectorAll(".footime-brand img").forEach((img) => {
+      img.remove();
+    });
+
+    // Wire any button/link/tab containing "Chaines" or "Channels" so clicking always opens Channels
+    function openChannelsSection(ev) {
+      const targetEl = ev.target && ev.target.closest
+        ? ev.target.closest("button, a, [role='tab'], div, span")
+        : null;
+      if (!targetEl) return;
+
+      const label = (targetEl.textContent || "").trim().toLowerCase();
+      if (!label.includes("chaine") && !label.includes("channel")) return;
+
+      // Avoid hijacking inputs or unrelated panels
+      if (targetEl.closest("input, textarea, select")) return;
+
+      const channelsSection =
+        document.getElementById("part-16-channels-hub") ||
+        document.getElementById("alChannelsGrid") ||
+        document.querySelector("[id*='channel' i], [id*='chaine' i]");
+
+      if (channelsSection) {
+        // Ensure hidden tab/section becomes visible if controlled by hidden/display
+        channelsSection.hidden = false;
+        if (window.getComputedStyle(channelsSection).display === "none") {
+          channelsSection.style.display = "block";
+        }
+        channelsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    document.addEventListener("click", openChannelsSection, false);
+  })();
+</script>
 </body>
 </html>
