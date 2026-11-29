@@ -140,21 +140,15 @@ html[data-theme="light"] .ambient { display: none; }
   border-right: 1px solid var(--glass-border);
   height: 38px;
 }
-.brand-logo-wrap {
-  position: relative; width: 36px; height: 36px; border-radius: 11px;
-  background: linear-gradient(145deg, #ff1e29 0%, #a4040c 58%, #290103 100%);
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 0 22px var(--accent-glow), inset 0 1px 1px rgba(255,255,255,0.32);
-  border: 1px solid rgba(255,255,255,0.16);
-  flex-shrink: 0;
-}
+.brand-logo-wrap { display:none !important; }
 .brand-logo-wrap svg { width: 20px; height: 20px; color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45)); }
 .brand-text-col { display: flex; flex-direction: column; line-height: 1.05; }
-.brand-name { font-weight: 900; font-size: 16.5px; letter-spacing: -0.03em; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
-.brand-name span { color: var(--accent-bright); }
+.brand-name { font-weight: 900; font-size: 16.5px; letter-spacing: -0.03em; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.brand-arena { color: #fff !important; }
+.brand-live { color: #ff3038 !important; }
 .pro-tag {
-  font-size: 9px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
-  padding: 2px 5px; border-radius: 5px;
+  margin-left: 2px; font-size: 9px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 3px 5px; border-radius: 5px;
   background: linear-gradient(135deg, #ffd43b, #f59f00); color: #090909;
   box-shadow: 0 0 10px rgba(245, 159, 0, 0.35);
 }
@@ -570,6 +564,34 @@ input:checked + .slider:before { transform: translateX(20px); }
   font-size: 12.5px; color: var(--fg-tertiary);
 }
 </style>
+
+<style id="arena-live-responsive-replay-fixes">
+  /* Responsive layout refinements */
+  @media (max-width: 767px) {
+    .page-header { align-items: flex-start; }
+    .page-title { font-size: clamp(19px, 6vw, 24px); }
+    .stats-pill { max-width: 100%; }
+    .filter-bar { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 5px; scrollbar-width: thin; }
+    .filter-chip { flex: 0 0 auto; }
+    .player-box { width: 100%; max-height: 96dvh; border-radius: 12px; }
+    .modal-overlay { padding: 8px; align-items: center; }
+    .player-stage { aspect-ratio: 16 / 9; min-height: 0; }
+    .settings-box { width: 100%; max-height: 92dvh; border-radius: 16px; }
+    .settings-body { padding: 16px; }
+    .al-params-grid { grid-template-columns: 1fr !important; }
+    .al-replay-info { flex-direction: column; align-items: stretch; }
+    .al-replay-info .al-btn { width: 100%; }
+    #alReplaysGrid { grid-template-columns: 1fr; }
+  }
+  @media (min-width: 768px) and (max-width: 1100px) {
+    .top-nav .pill { max-width: calc(100vw - 24px); }
+    .nav-link { padding: 0 10px; }
+    .brand-link { padding-right: 9px; }
+  }
+  .brand-name { letter-spacing: -0.025em; }
+  .brand-link { gap: 8px; }
+</style>
+
 </head>
 <body>
 
@@ -578,16 +600,9 @@ input:checked + .slider:before { transform: translateX(20px); }
 <!-- Mobile Top Bar -->
 <header class="mobile-top-bar">
   <a class="brand-link" style="border:none;padding:0;margin:0;" href="/football" data-nav="football">
-    <div class="brand-logo-wrap">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-        <circle cx="12" cy="12" r="9"/>
-        <path d="M12 7.5l4.2 3.1-1.6 5H9.4l-1.6-5L12 7.5z"/>
-        <path d="M12 3v4.5M20.5 9.5l-4.3 1.1M17.5 19.5l-2.9-3.9M6.5 19.5l2.9-3.9M3.5 9.5l4.3 1.1"/>
-      </svg>
-    </div>
     <div class="brand-text-col">
-      <div class="brand-name">Arena <span>Live</span> <span class="pro-tag">PRO</span></div>
-      <div class="brand-sub">Sports & TV Hub</div>
+      <div class="brand-name"><span class="brand-arena">Arena</span><span class="brand-live">Live</span><span class="pro-tag">PRO</span></div>
+      <div class="brand-sub">Sports &amp; TV Hub</div>
     </div>
   </a>
   <div style="display:flex;gap:8px;">
@@ -605,16 +620,9 @@ input:checked + .slider:before { transform: translateX(20px); }
   <nav class="top-nav" aria-label="Main navigation">
     <div class="pill">
       <a class="brand-link" href="/football" data-nav="football">
-        <div class="brand-logo-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <circle cx="12" cy="12" r="9"/>
-            <path d="M12 7.5l4.2 3.1-1.6 5H9.4l-1.6-5L12 7.5z"/>
-            <path d="M12 3v4.5M20.5 9.5l-4.3 1.1M17.5 19.5l-2.9-3.9M6.5 19.5l2.9-3.9M3.5 9.5l4.3 1.1"/>
-          </svg>
-        </div>
         <div class="brand-text-col">
-          <div class="brand-name">Arena <span>Live</span> <span class="pro-tag">PRO</span></div>
-          <div class="brand-sub">Sports & TV Hub</div>
+          <div class="brand-name"><span class="brand-arena">Arena</span><span class="brand-live">Live</span><span class="pro-tag">PRO</span></div>
+          <div class="brand-sub">Sports &amp; TV Hub</div>
         </div>
       </a>
       <div class="nav-items" id="navItems">
@@ -730,7 +738,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   </main>
 
   <footer class="footer">
-    <strong>Arena Live PRO</strong> — Live Football & TV Channels • <span id="footerYear">2026</span>
+    <strong>Arena Live</strong> — Live Football & TV Channels • <span id="footerYear">2026</span>
   </footer>
 </div>
 
@@ -877,14 +885,8 @@ input:checked + .slider:before { transform: translateX(20px); }
           <span>About</span>
         </div>
         <div class="about-brand-box">
-          <div class="brand-logo-wrap" style="width:42px;height:42px;border-radius:12px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <circle cx="12" cy="12" r="9"/>
-              <path d="M12 7.5l4.2 3.1-1.6 5H9.4l-1.6-5L12 7.5z"/>
-            </svg>
-          </div>
           <div>
-            <div style="font-weight:800;font-size:15px;">Arena Live <span class="pro-tag">PRO</span></div>
+            <div style="font-weight:800;font-size:15px;">Arena Live</div>
             <p>Live football matches, sports streams, and live TV channels in one fast dark interface.</p>
           </div>
         </div>
@@ -1357,7 +1359,7 @@ function openStreamPlayer(title, urlOrList, metaText = '') {
     }
 
     footer.innerHTML = `
-      <span>${esc(metaText || 'Arena Live PRO Stream')}</span>
+      <span>${esc(metaText || 'Arena Live Stream')}</span>
       ${list.length > 1 ? list.map((_, n) => `<button type="button" class="source-btn ${n === idx ? 'active' : ''}" data-sidx="${n}">Stream ${n + 1}</button>`).join('') : ''}
     `;
     footer.querySelectorAll('[data-sidx]').forEach(btn => {
@@ -1485,7 +1487,7 @@ document.addEventListener('click', e => {
     try {
       const m = JSON.parse(matchCard.dataset.match);
       const streamUrl = m.iframe || m.embed_url || m.url || (m.channels && m.channels[0] && m.channels[0].url) || `https://ppv.st/embed/${m.id || m.slug || ''}`;
-      openStreamPlayer(m.title || 'Live Match', streamUrl, `${m.category || 'Football'} • ${m.league || 'Arena Live PRO'}`);
+      openStreamPlayer(m.title || 'Live Match', streamUrl, `${m.category || 'Football'} • ${m.league || 'Arena Live'}`);
     } catch { toast('Could not open stream'); }
     return;
   }
@@ -1495,7 +1497,7 @@ document.addEventListener('click', e => {
     try {
       const c = JSON.parse(chCard.dataset.channel);
       closeSearch();
-      openStreamPlayer(c.name || 'Live Channel', c.streams || [c.url], 'Arena Live PRO TV');
+      openStreamPlayer(c.name || 'Live Channel', c.streams || [c.url], 'Arena Live TV');
     } catch { toast('Could not open channel'); }
     return;
   }
@@ -2097,7 +2099,7 @@ requestAnimationFrame(moveNavPill);
          ===================================================================== -->
     <section id="part-19-server-replays" class="al-panel" aria-label="Server Synced Replay Registry">
       <div class="al-panel-head">
-        <h2>Server Replay Registry — Auto Match Archive</h2>
+        <h2>Replay Archive — Server Synced</h2>
         <span class="al-badge">Part 19 / 27</span>
       </div>
 
@@ -2127,17 +2129,17 @@ requestAnimationFrame(moveNavPill);
         <div class="al-row">
           <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; cursor: pointer;">
             <input type="checkbox" id="alP19AutoRecordToggle" checked />
-            <span>Auto-record any match loaded into #alMainPlayer to Server Replay List</span>
+            <span>Auto-save replay link for matches you are authorized to archive</span>
           </label>
 
           <div class="al-btn-group">
             <button type="button" class="al-btn is-active" id="alP19SyncBtn">Sync With Server</button>
-            <button type="button" class="al-btn" id="alP19RecordCurrentBtn">Send Current Match to Server</button>
+            <button type="button" class="al-btn" id="alP19RecordCurrentBtn">Save Current Replay Link</button>
           </div>
         </div>
 
         <div id="alP19Status" style="font-size: 0.78rem; font-family: var(--al-mono); color: var(--al-purple-400);">
-          Part 19 / 27 ready — Configure server URL or test auto-recording to Replay list.
+          Replay archive ready. This saves replay links/metadata only; it does not record video.
         </div>
 
         <div class="al-channels-grid" id="alP19ServerReplayList"></div>
@@ -2311,7 +2313,7 @@ requestAnimationFrame(moveNavPill);
           empty.style.fontSize = "0.78rem";
           empty.style.fontFamily = "var(--al-mono)";
           empty.style.color = "var(--al-text-muted)";
-          empty.textContent = "No server replays recorded yet.";
+          empty.textContent = "No replay links saved yet. Add official or authorized replay URLs to your server archive.";
           listContainer.appendChild(empty);
           return;
         }
@@ -2379,7 +2381,7 @@ requestAnimationFrame(moveNavPill);
           replaysStore = loadCache();
           renderReplayList();
           setStatus(
-            "Local cache active (" + replaysStore.length + " replays). Add a valid https:// server endpoint to sync remotely.",
+            "Local replay-link cache active (" + replaysStore.length + " replays). Add a valid https:// server endpoint to sync remotely.",
             false
           );
           return;
@@ -2402,7 +2404,7 @@ requestAnimationFrame(moveNavPill);
         } catch (err) {
           replaysStore = loadCache();
           renderReplayList();
-          setStatus("Server GET failed (" + err.message + ") — showing local backup list.", true);
+          setStatus("Replay archive GET failed (" + err.message + ") — showing local backup list.", true);
         }
       }
 
@@ -2433,7 +2435,7 @@ requestAnimationFrame(moveNavPill);
 
         const endpoint = endpointInput ? endpointInput.value.trim() : "";
         if (!isValidHttpUrl(endpoint)) {
-          setStatus("Saved to local Replay list: " + rawTitle + " (set Server URL to push to backend).", false);
+          setStatus("Saved replay link locally: " + rawTitle + " (set Server URL to push to backend).", false);
           return;
         }
 
@@ -2446,9 +2448,9 @@ requestAnimationFrame(moveNavPill);
           if (!res.ok) {
             throw new Error("HTTP " + res.status);
           }
-          setStatus("Recorded on server & added to Replay list: " + rawTitle, false);
+          setStatus("Replay link saved on server & added to archive: " + rawTitle, false);
         } catch (err) {
-          setStatus("Saved locally, but server POST failed (" + err.message + ").", true);
+          setStatus("Saved locally, but replay link sync failed (" + err.message + ").", true);
         }
       }
 
@@ -2461,7 +2463,7 @@ requestAnimationFrame(moveNavPill);
           const sig = title + "|" + src;
           if (!isValidHttpUrl(src) || sig === lastAutoSignature) return;
           lastAutoSignature = sig;
-          sendMatchToServerReplay(title, src, "Auto-Captured Match");
+          sendMatchToServerReplay(title, src, "Authorized Replay Link");
         });
 
         obs.observe(mainPlayer, { attributes: true, attributeFilter: ["src"] });
