@@ -2092,5 +2092,698 @@ requestAnimationFrame(moveNavPill);
       renderPinnedSlots();
     })();
   </script>
+  <!-- =====================================================================
+         ARENA LIVE — PART 19 / 27: SERVER-SYNCED AUTO REPLAY LIST
+         ===================================================================== -->
+    <section id="part-19-server-replays" class="al-panel" aria-label="Server Synced Replay Registry">
+      <div class="al-panel-head">
+        <h2>Server Replay Registry — Auto Match Archive</h2>
+        <span class="al-badge">Part 19 / 27</span>
+      </div>
+
+      <div class="al-panel-body">
+        <div class="al-params-grid">
+          <div class="al-field">
+            <label for="alP19EndpointInput">Server Replays API Endpoint (POST / GET)</label>
+            <input
+              type="url"
+              id="alP19EndpointInput"
+              class="al-input"
+              placeholder="https://your-backend.onrender.com/api/replays"
+            />
+          </div>
+
+          <div class="al-field">
+            <label for="alP19ApiKeyInput">Optional Bearer / API Key Header</label>
+            <input
+              type="password"
+              id="alP19ApiKeyInput"
+              class="al-input"
+              placeholder="Optional token if your server requires auth"
+            />
+          </div>
+        </div>
+
+        <div class="al-row">
+          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; cursor: pointer;">
+            <input type="checkbox" id="alP19AutoRecordToggle" checked />
+            <span>Auto-record any match loaded into #alMainPlayer to Server Replay List</span>
+          </label>
+
+          <div class="al-btn-group">
+            <button type="button" class="al-btn is-active" id="alP19SyncBtn">Sync With Server</button>
+            <button type="button" class="al-btn" id="alP19RecordCurrentBtn">Send Current Match to Server</button>
+          </div>
+        </div>
+
+        <div id="alP19Status" style="font-size: 0.78rem; font-family: var(--al-mono); color: var(--al-purple-400);">
+          Part 19 / 27 ready — Configure server URL or test auto-recording to Replay list.
+        </div>
+
+        <div class="al-channels-grid" id="alP19ServerReplayList"></div>
+      </div>
+    </section>
+
+  <script id="al-part-19-script">
+    (function () {
+      "use strict";
+
+      const CFG_KEY = "arena_live_p19_server_cfg_v1";
+      const CACHE_KEY = "arena_live_p19_replays_cache_v1";
+
+      const endpointInput = document.getElementById("alP19EndpointInput");
+      const apiKeyInput = document.getElementById("alP19ApiKeyInput");
+      const autoRecordToggle = document.getElementById("alP19AutoRecordToggle");
+      const syncBtn = document.getElementById("alP19SyncBtn");
+      const recordCurrentBtn = document.getElementById("alP19RecordCurrentBtn");
+      const statusEl = document.getElementById("alP19Status");
+      const listContainer = document.getElementById("alP19ServerReplayList");
+
+      const mainPlayer = document.getElementById("alMainPlayer");
+      const studioTitle = document.getElementById("alStudioTitle");
+      const replaysGrid = document.getElementById("alReplaysGrid");
+
+      let replaysStore = [];
+      let lastAutoSignature = "";
+
+      function setStatus(msg, isError) {
+        if (!statusEl) return;
+        statusEl.style.color = isError ? "var(--al-red-400)" : "var(--al-purple-400)";
+        statusEl.textContent = msg;
+      }
+
+      function isValidHttpUrl(url) {
+        if (!url) return false;
+        return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(url.trim());
+      }
+
+      function loadConfig() {
+        try {
+          const raw = window.localStorage.getItem(CFG_KEY);
+          if (!raw) return;
+          const cfg = JSON.parse(raw);
+          if (endpointInput && cfg.endpoint) endpointInput.value = cfg.endpoint;
+          if (apiKeyInput && cfg.apiKey) apiKeyInput.value = cfg.apiKey;
+          if (autoRecordToggle && typeof cfg.autoRecord === "boolean") {
+            autoRecordToggle.checked = cfg.autoRecord;
+          }
+        } catch (_) {}
+      }
+
+      function saveConfig() {
+        try {
+          window.localStorage.setItem(
+            CFG_KEY,
+            JSON.stringify({
+              endpoint: endpointInput ? endpointInput.value.trim() : "",
+              apiKey: apiKeyInput ? apiKeyInput.value.trim() : "",
+              autoRecord: autoRecordToggle ? Boolean(autoRecordToggle.checked) : true
+            })
+          );
+        } catch (_) {}
+      }
+
+      function saveCache() {
+        try {
+          window.localStorage.setItem(CACHE_KEY, JSON.stringify(replaysStore.slice(0, 50)));
+        } catch (_) {}
+      }
+
+      function loadCache() {
+        try {
+          const raw = window.localStorage.getItem(CACHE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function buildHeaders() {
+        const headers = { "Content-Type": "application/json" };
+        const token = apiKeyInput ? apiKeyInput.value.trim() : "";
+        if (token) {
+          headers["Authorization"] = "Bearer " + token;
+        }
+        return headers;
+      }
+
+      function playReplayItem(item) {
+        const targetUrl = isValidHttpUrl(item.embed_url) ? item.embed_url.trim() : "about:blank";
+        if (mainPlayer) {
+          mainPlayer.setAttribute("src", targetUrl);
+        }
+        if (studioTitle) {
+          studioTitle.textContent = "Arena Live — Replay: " + (item.title || "Match Replay");
+        }
+        const studioEl = document.getElementById("studio");
+        if (studioEl) {
+          studioEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        setStatus("Playing from Replay list: " + (item.title || "Match Replay"), false);
+      }
+
+      function mirrorIntoMainReplaysGrid(item) {
+        if (!replaysGrid) return;
+        const safeId = encodeURIComponent((item.title || "") + "|" + (item.embed_url || ""));
+        if (replaysGrid.querySelector('[data-p19-key="' + safeId + '"]')) return;
+
+        const article = document.createElement("article");
+        article.className = "al-replay-item";
+        article.setAttribute("data-p19-key", safeId);
+        article.setAttribute("data-comp", item.competition || "Server Replay");
+        article.setAttribute("data-title", item.title || "Match Replay");
+        article.setAttribute("data-src", item.embed_url || "about:blank");
+
+        const frameWrap = document.createElement("div");
+        frameWrap.className = "al-replay-frame";
+
+        const iframe = document.createElement("iframe");
+        iframe.setAttribute("src", isValidHttpUrl(item.embed_url) ? item.embed_url : "about:blank");
+        iframe.setAttribute("title", item.title || "Match Replay");
+        iframe.setAttribute("allowfullscreen", "");
+        iframe.setAttribute("loading", "lazy");
+        iframe.setAttribute("referrerpolicy", "no-referrer");
+        iframe.setAttribute(
+          "sandbox",
+          "allow-scripts allow-same-origin allow-forms allow-presentation"
+        );
+        frameWrap.appendChild(iframe);
+
+        const info = document.createElement("div");
+        info.className = "al-replay-info";
+
+        const textCol = document.createElement("div");
+        const compEl = document.createElement("div");
+        compEl.className = "al-replay-comp";
+        compEl.textContent = (item.competition || "Server Replay") + " • SERVER ARCHIVE";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "al-replay-title";
+        titleEl.textContent = item.title || "Match Replay";
+
+        textCol.appendChild(compEl);
+        textCol.appendChild(titleEl);
+
+        const watchBtn = document.createElement("button");
+        watchBtn.type = "button";
+        watchBtn.className = "al-btn";
+        watchBtn.textContent = "Watch Replay";
+        watchBtn.addEventListener("click", function () {
+          playReplayItem(item);
+        });
+
+        info.appendChild(textCol);
+        info.appendChild(watchBtn);
+
+        article.appendChild(frameWrap);
+        article.appendChild(info);
+        replaysGrid.prepend(article);
+      }
+
+      function renderReplayList() {
+        if (!listContainer) return;
+        listContainer.innerHTML = "";
+
+        if (!replaysStore.length) {
+          const empty = document.createElement("div");
+          empty.style.fontSize = "0.78rem";
+          empty.style.fontFamily = "var(--al-mono)";
+          empty.style.color = "var(--al-text-muted)";
+          empty.textContent = "No server replays recorded yet.";
+          listContainer.appendChild(empty);
+          return;
+        }
+
+        replaysStore.forEach((item) => {
+          mirrorIntoMainReplaysGrid(item);
+
+          const card = document.createElement("div");
+          card.className = "al-ch-card";
+
+          const top = document.createElement("div");
+          const topRow = document.createElement("div");
+          topRow.className = "al-ch-top";
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "al-ch-name";
+          nameSpan.textContent = item.title || "Match Replay";
+
+          const badge = document.createElement("span");
+          badge.className = "al-ch-q";
+          badge.textContent = "REPLAY";
+
+          topRow.appendChild(nameSpan);
+          topRow.appendChild(badge);
+
+          const meta = document.createElement("div");
+          meta.className = "al-ch-meta";
+          meta.textContent =
+            (item.competition || "Match") +
+            " • " +
+            (item.recorded_at ? new Date(item.recorded_at).toLocaleTimeString() : "Saved");
+
+          top.appendChild(topRow);
+          top.appendChild(meta);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "al-btn";
+          btn.textContent = "Open Replay";
+          btn.addEventListener("click", function () {
+            playReplayItem(item);
+          });
+
+          card.appendChild(top);
+          card.appendChild(btn);
+          listContainer.appendChild(card);
+        });
+      }
+
+      function upsertLocalReplay(entry) {
+        const key = ((entry.title || "") + "::" + (entry.embed_url || "")).toLowerCase();
+        replaysStore = replaysStore.filter(
+          (r) => (((r.title || "") + "::" + (r.embed_url || "")).toLowerCase()) !== key
+        );
+        replaysStore.unshift(entry);
+        replaysStore = replaysStore.slice(0, 50);
+        saveCache();
+        renderReplayList();
+      }
+
+      async function fetchServerReplays() {
+        saveConfig();
+        const endpoint = endpointInput ? endpointInput.value.trim() : "";
+        if (!isValidHttpUrl(endpoint)) {
+          replaysStore = loadCache();
+          renderReplayList();
+          setStatus(
+            "Local cache active (" + replaysStore.length + " replays). Add a valid https:// server endpoint to sync remotely.",
+            false
+          );
+          return;
+        }
+
+        try {
+          const res = await window.fetch(endpoint, {
+            method: "GET",
+            headers: buildHeaders()
+          });
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : Array.isArray(data.replays) ? data.replays : [];
+          replaysStore = list;
+          saveCache();
+          renderReplayList();
+          setStatus("Synced " + replaysStore.length + " replays from server.", false);
+        } catch (err) {
+          replaysStore = loadCache();
+          renderReplayList();
+          setStatus("Server GET failed (" + err.message + ") — showing local backup list.", true);
+        }
+      }
+
+      async function sendMatchToServerReplay(customTitle, customUrl, customComp) {
+        saveConfig();
+        const rawTitle =
+          (customTitle && customTitle.trim()) ||
+          (studioTitle && studioTitle.textContent.replace(/^Arena Live\s*—\s*/i, "").trim()) ||
+          "Live Match Broadcast";
+        const rawUrl =
+          (customUrl && customUrl.trim()) ||
+          (mainPlayer && (mainPlayer.getAttribute("src") || "").trim()) ||
+          "";
+
+        if (!isValidHttpUrl(rawUrl)) {
+          setStatus("Skipped replay save: current player URL is empty or about:blank.", false);
+          return;
+        }
+
+        const payload = {
+          title: rawTitle,
+          competition: customComp || "Arena Live Match",
+          embed_url: rawUrl,
+          recorded_at: new Date().toISOString()
+        };
+
+        upsertLocalReplay(payload);
+
+        const endpoint = endpointInput ? endpointInput.value.trim() : "";
+        if (!isValidHttpUrl(endpoint)) {
+          setStatus("Saved to local Replay list: " + rawTitle + " (set Server URL to push to backend).", false);
+          return;
+        }
+
+        try {
+          const res = await window.fetch(endpoint, {
+            method: "POST",
+            headers: buildHeaders(),
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+          setStatus("Recorded on server & added to Replay list: " + rawTitle, false);
+        } catch (err) {
+          setStatus("Saved locally, but server POST failed (" + err.message + ").", true);
+        }
+      }
+
+      function watchPlayerChanges() {
+        if (!mainPlayer) return;
+        const obs = new MutationObserver(function () {
+          if (!autoRecordToggle || !autoRecordToggle.checked) return;
+          const src = (mainPlayer.getAttribute("src") || "").trim();
+          const title = (studioTitle && studioTitle.textContent.trim()) || "Arena Live Match";
+          const sig = title + "|" + src;
+          if (!isValidHttpUrl(src) || sig === lastAutoSignature) return;
+          lastAutoSignature = sig;
+          sendMatchToServerReplay(title, src, "Auto-Captured Match");
+        });
+
+        obs.observe(mainPlayer, { attributes: true, attributeFilter: ["src"] });
+      }
+
+      if (syncBtn) {
+        syncBtn.addEventListener("click", fetchServerReplays);
+      }
+
+      if (recordCurrentBtn) {
+        recordCurrentBtn.addEventListener("click", function () {
+          sendMatchToServerReplay();
+        });
+      }
+
+      if (endpointInput) {
+        endpointInput.addEventListener("change", saveConfig);
+      }
+      if (apiKeyInput) {
+        apiKeyInput.addEventListener("change", saveConfig);
+      }
+      if (autoRecordToggle) {
+        autoRecordToggle.addEventListener("change", saveConfig);
+      }
+
+      loadConfig();
+      replaysStore = loadCache();
+      renderReplayList();
+      watchPlayerChanges();
+      if (endpointInput && isValidHttpUrl(endpointInput.value.trim())) {
+        fetchServerReplays();
+      }
+    })();
+  </script>
+  <!-- =====================================================================
+         ARENA LIVE — PART 20 / 27: ANTI-PUB & MALICIOUS REDIRECT SHIELD
+         ===================================================================== -->
+    <section id="part-20-anti-pub-shield" class="al-panel" aria-label="Anti Ad and Malicious Site Shield">
+      <div class="al-panel-head">
+        <h2>Anti-Pub &amp; Malicious Site Shield</h2>
+        <span class="al-badge">Part 20 / 27</span>
+      </div>
+
+      <div class="al-panel-body">
+        <div class="al-params-grid">
+          <div class="al-field">
+            <label for="alP20BlockKeywords">Blocked Ad / Redirect Keywords (comma separated)</label>
+            <input
+              type="text"
+              id="alP20BlockKeywords"
+              class="al-input"
+              value="popads, propelerads, adfly, clickadu, bet365-promo, adult, malware, phish, redirect"
+            />
+          </div>
+
+          <div class="al-field">
+            <label for="alP20AllowedDomains">Trusted Embed Domains (optional allowlist, comma separated)</label>
+            <input
+              type="text"
+              id="alP20AllowedDomains"
+              class="al-input"
+              placeholder="Leave empty to allow all https:// except blocked keywords"
+            />
+          </div>
+        </div>
+
+        <div class="al-row">
+          <div class="al-btn-group">
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; cursor: pointer;">
+              <input type="checkbox" id="alP20StrictSandbox" checked />
+              <span>Strict No-Popup Sandbox</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; cursor: pointer;">
+              <input type="checkbox" id="alP20BlockPopups" checked />
+              <span>Intercept window.open()</span>
+            </label>
+          </div>
+
+          <div class="al-btn-group">
+            <button type="button" class="al-btn is-active" id="alP20ScanNowBtn">Scan &amp; Harden Now</button>
+            <button type="button" class="al-btn" id="alP20ClearLogBtn">Clear Shield Log</button>
+          </div>
+        </div>
+
+        <div id="alP20Status" style="font-size: 0.78rem; font-family: var(--al-mono); color: var(--al-purple-400);">
+          Part 20 / 27 active — Monitoring iframes, embed URLs &amp; popup attempts.
+        </div>
+
+        <div class="al-panel" style="background: var(--al-bg-card); box-shadow: none;">
+          <div class="al-panel-head">
+            <h3>Blocked Pubs &amp; Suspicious Link Log</h3>
+            <span class="al-badge" id="alP20BlockedCount">0 Blocked</span>
+          </div>
+          <div class="al-panel-body" id="alP20LogBox" style="font-family: var(--al-mono); font-size: 0.76rem; color: var(--al-text-muted); max-height: 180px; overflow-y: auto;">
+            No suspicious links or popup attempts intercepted yet.
+          </div>
+        </div>
+      </div>
+    </section>
+
+  <script id="al-part-20-script">
+    (function () {
+      "use strict";
+
+      const kwInput = document.getElementById("alP20BlockKeywords");
+      const allowInput = document.getElementById("alP20AllowedDomains");
+      const strictSandboxEl = document.getElementById("alP20StrictSandbox");
+      const blockPopupsEl = document.getElementById("alP20BlockPopups");
+      const scanNowBtn = document.getElementById("alP20ScanNowBtn");
+      const clearLogBtn = document.getElementById("alP20ClearLogBtn");
+      const statusEl = document.getElementById("alP20Status");
+      const blockedCountEl = document.getElementById("alP20BlockedCount");
+      const logBox = document.getElementById("alP20LogBox");
+
+      let blockedCount = 0;
+      const logs = [];
+
+      function getBlockedKeywords() {
+        const raw = kwInput ? kwInput.value : "";
+        return raw
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+      }
+
+      function getAllowedDomains() {
+        const raw = allowInput ? allowInput.value : "";
+        return raw
+          .split(",")
+          .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+          .filter(Boolean);
+      }
+
+      function recordBlock(reason, url) {
+        blockedCount += 1;
+        if (blockedCountEl) {
+          blockedCountEl.textContent = blockedCount + " Blocked";
+        }
+        const stamp = new Date().toLocaleTimeString();
+        const line = "[" + stamp + "] BLOCKED (" + reason + "): " + (url || "(empty)");
+        logs.unshift(line);
+        if (logs.length > 40) logs.pop();
+        renderLogs();
+        if (statusEl) {
+          statusEl.style.color = "var(--al-red-400)";
+          statusEl.textContent = "Shield triggered: " + reason;
+        }
+      }
+
+      function renderLogs() {
+        if (!logBox) return;
+        if (!logs.length) {
+          logBox.textContent = "No suspicious links or popup attempts intercepted yet.";
+          return;
+        }
+        logBox.innerHTML = logs
+          .map((entry) => {
+            const div = document.createElement("div");
+            div.textContent = entry;
+            div.style.padding = "4px 0";
+            div.style.borderBottom = "1px solid var(--al-border-subtle)";
+            return div.outerHTML;
+          })
+          .join("");
+      }
+
+      function isUrlSafeForEmbed(rawUrl) {
+        const val = (rawUrl || "").trim();
+        if (!val || val === "about:blank") return true;
+
+        const lower = val.toLowerCase();
+        if (
+          lower.startsWith("javascript:") ||
+          lower.startsWith("data:") ||
+          lower.startsWith("vbscript:") ||
+          lower.startsWith("file:")
+        ) {
+          return { safe: false, reason: "dangerous scheme" };
+        }
+
+        if (!/^https?:\/\//i.test(val)) {
+          return { safe: false, reason: "non-http(s) url" };
+        }
+
+        const keywords = getBlockedKeywords();
+        for (let i = 0; i < keywords.length; i += 1) {
+          if (lower.includes(keywords[i])) {
+            return { safe: false, reason: "ad/redirect keyword: " + keywords[i] };
+          }
+        }
+
+        const allowlist = getAllowedDomains();
+        if (allowlist.length > 0) {
+          try {
+            const parsed = new URL(val);
+            const host = parsed.hostname.toLowerCase();
+            const allowed = allowlist.some(
+              (dom) => host === dom || host.endsWith("." + dom)
+            );
+            if (!allowed) {
+              return { safe: false, reason: "domain not in allowlist (" + host + ")" };
+            }
+          } catch (_) {
+            return { safe: false, reason: "malformed url" };
+          }
+        }
+
+        return { safe: true, reason: "ok" };
+      }
+
+      function enforceIframeShield() {
+        const useStrict = strictSandboxEl ? Boolean(strictSandboxEl.checked) : true;
+        const frames = Array.from(document.querySelectorAll("iframe"));
+
+        frames.forEach((frame) => {
+          const src = (frame.getAttribute("src") || "").trim();
+          const verdict = isUrlSafeForEmbed(src);
+
+          if (verdict !== true && verdict.safe === false) {
+            recordBlock(verdict.reason, src);
+            frame.setAttribute("src", "about:blank");
+          }
+
+          frame.setAttribute("referrerpolicy", "no-referrer");
+          if (useStrict) {
+            const desiredSandbox =
+              "allow-scripts allow-same-origin allow-forms allow-presentation";
+            const currentSandbox = (frame.getAttribute("sandbox") || "").toLowerCase();
+            if (
+              !currentSandbox ||
+              currentSandbox.includes("allow-popups") ||
+              currentSandbox.includes("allow-top-navigation")
+            ) {
+              frame.setAttribute("sandbox", desiredSandbox);
+            }
+          }
+        });
+      }
+
+      // Intercept window.open() popup attempts
+      const originalOpen = window.open;
+      window.open = function (url, target, features) {
+        const shouldBlock = blockPopupsEl ? Boolean(blockPopupsEl.checked) : true;
+        const urlStr = url ? String(url) : "";
+        const verdict = isUrlSafeForEmbed(urlStr);
+
+        if (shouldBlock || (verdict !== true && verdict.safe === false)) {
+          recordBlock("popup window.open intercepted", urlStr || "blank popup");
+          return null;
+        }
+        return originalOpen.call(window, url, target, features);
+      };
+
+      // Block clicks on external/suspicious links matching blocked keywords
+      document.addEventListener(
+        "click",
+        function (ev) {
+          const anchor = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+          if (!anchor) return;
+          const href = (anchor.getAttribute("href") || "").trim();
+          if (!href || href.startsWith("#")) return;
+
+          const verdict = isUrlSafeForEmbed(href);
+          if (verdict !== true && verdict.safe === false) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            recordBlock(verdict.reason + " on link", href);
+          }
+        },
+        true
+      );
+
+      const shieldObserver = new MutationObserver(function (mutations) {
+        let needsCheck = false;
+        for (let i = 0; i < mutations.length; i += 1) {
+          const m = mutations[i];
+          if (
+            m.type === "childList" ||
+            (m.type === "attributes" &&
+              (m.attributeName === "src" || m.attributeName === "sandbox"))
+          ) {
+            needsCheck = true;
+            break;
+          }
+        }
+        if (needsCheck) {
+          enforceIframeShield();
+        }
+      });
+
+      shieldObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["src", "sandbox"]
+      });
+
+      if (scanNowBtn) {
+        scanNowBtn.addEventListener("click", function () {
+          enforceIframeShield();
+          if (statusEl) {
+            statusEl.style.color = "var(--al-purple-400)";
+            statusEl.textContent = "Manual scan completed — Iframes & sandboxes hardened.";
+          }
+        });
+      }
+
+      if (clearLogBtn) {
+        clearLogBtn.addEventListener("click", function () {
+          logs.length = 0;
+          blockedCount = 0;
+          if (blockedCountEl) blockedCountEl.textContent = "0 Blocked";
+          renderLogs();
+          if (statusEl) {
+            statusEl.style.color = "var(--al-purple-400)";
+            statusEl.textContent = "Shield log cleared.";
+          }
+        });
+      }
+
+      enforceIframeShield();
+    })();
+  </script>
 </body>
 </html>
