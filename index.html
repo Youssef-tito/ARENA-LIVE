@@ -1642,5 +1642,199 @@ requestAnimationFrame(moveNavPill);
       hardenIframes();
     })();
   </script>
+  <!-- =====================================================================
+         ARENA LIVE — PART 17 / 27: BACKUP SERVERS & MATCH CLOCK TRACKER
+         ===================================================================== -->
+    <section id="part-17-servers-clock" class="al-panel" aria-label="Backup Servers & Match Clock Tracker">
+      <div class="al-panel-head">
+        <h2>Backup Stream Servers &amp; Match Clock Tracker</h2>
+        <span class="al-badge">Part 17 / 27</span>
+      </div>
+
+      <div class="al-panel-body">
+        <div class="al-panel" style="background: var(--al-bg-card); box-shadow: none;">
+          <div class="al-panel-head">
+            <h3>Stream Backup Server Failover</h3>
+            <span class="al-badge">Failover</span>
+          </div>
+
+          <div class="al-panel-body">
+            <div class="al-params-grid">
+              <div class="al-field">
+                <label for="alP17ServerA">Server 1 URL (Primary Embed)</label>
+                <input type="url" id="alP17ServerA" class="al-input" placeholder="https://server1.example/embed" />
+              </div>
+
+              <div class="al-field">
+                <label for="alP17ServerB">Server 2 URL (Backup Embed)</label>
+                <input type="url" id="alP17ServerB" class="al-input" placeholder="https://server2.example/embed" />
+              </div>
+            </div>
+
+            <div class="al-row">
+              <div class="al-btn-group">
+                <button type="button" class="al-btn is-active" id="alP17UseServerA">Switch to Server 1</button>
+                <button type="button" class="al-btn" id="alP17UseServerB">Switch to Server 2</button>
+                <button type="button" class="al-btn" id="alP17BlankPlayer">Blank Iframe</button>
+              </div>
+
+              <span id="alP17ServerStatus" style="font-size: 0.78rem; font-family: var(--al-mono); color: var(--al-purple-400);">
+                Active server: Primary Standby (about:blank)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="al-panel" style="background: var(--al-bg-card); box-shadow: none;">
+          <div class="al-panel-head">
+            <h3>Match Clock &amp; Period Marker</h3>
+            <span class="al-badge" id="alP17PeriodBadge">1ST HALF</span>
+          </div>
+
+          <div class="al-panel-body">
+            <div class="al-row">
+              <div style="font-size: 1.4rem; font-weight: 700; font-family: var(--al-mono);" id="alP17ClockDisplay">
+                00:00
+              </div>
+
+              <div class="al-btn-group">
+                <button type="button" class="al-btn is-active" id="alP17StartClock">Start</button>
+                <button type="button" class="al-btn" id="alP17PauseClock">Pause</button>
+                <button type="button" class="al-btn" id="alP17ResetClock">Reset</button>
+                <button type="button" class="al-btn" id="alP17ToggleHalf">Toggle 1H / 2H</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  <script id="al-part-17-script">
+    (function () {
+      "use strict";
+
+      const serverAInput = document.getElementById("alP17ServerA");
+      const serverBInput = document.getElementById("alP17ServerB");
+      const useServerABtn = document.getElementById("alP17UseServerA");
+      const useServerBBtn = document.getElementById("alP17UseServerB");
+      const blankPlayerBtn = document.getElementById("alP17BlankPlayer");
+      const serverStatus = document.getElementById("alP17ServerStatus");
+
+      const clockDisplay = document.getElementById("alP17ClockDisplay");
+      const periodBadge = document.getElementById("alP17PeriodBadge");
+      const startBtn = document.getElementById("alP17StartClock");
+      const pauseBtn = document.getElementById("alP17PauseClock");
+      const resetBtn = document.getElementById("alP17ResetClock");
+      const toggleHalfBtn = document.getElementById("alP17ToggleHalf");
+
+      const mainPlayer = document.getElementById("alMainPlayer");
+      const studioTitle = document.getElementById("alStudioTitle");
+
+      let secondsElapsed = 0;
+      let timerId = null;
+      let isSecondHalf = false;
+
+      function applyServerUrl(rawVal, label) {
+        const clean = (rawVal || "").trim();
+        const safeUrl =
+          clean && (clean.startsWith("https://") || clean.startsWith("http://"))
+            ? clean
+            : "about:blank";
+
+        if (mainPlayer) {
+          mainPlayer.setAttribute("src", safeUrl);
+        }
+        if (studioTitle && label) {
+          studioTitle.textContent = "Arena Live — " + label;
+        }
+        if (serverStatus) {
+          serverStatus.textContent = "Active server: " + label + " (" + safeUrl + ")";
+        }
+      }
+
+      if (useServerABtn) {
+        useServerABtn.addEventListener("click", function () {
+          useServerABtn.classList.add("is-active");
+          if (useServerBBtn) useServerBBtn.classList.remove("is-active");
+          applyServerUrl(serverAInput && serverAInput.value, "Server 1");
+        });
+      }
+
+      if (useServerBBtn) {
+        useServerBBtn.addEventListener("click", function () {
+          useServerBBtn.classList.add("is-active");
+          if (useServerABtn) useServerABtn.classList.remove("is-active");
+          applyServerUrl(serverBInput && serverBInput.value, "Server 2");
+        });
+      }
+
+      if (blankPlayerBtn) {
+        blankPlayerBtn.addEventListener("click", function () {
+          if (useServerABtn) useServerABtn.classList.remove("is-active");
+          if (useServerBBtn) useServerBBtn.classList.remove("is-active");
+          applyServerUrl("about:blank", "Standby Blank");
+        });
+      }
+
+      function formatClock(totalSec) {
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        const mm = mins < 10 ? "0" + mins : String(mins);
+        const ss = secs < 10 ? "0" + secs : String(secs);
+        return mm + ":" + ss;
+      }
+
+      function renderClock() {
+        if (clockDisplay) {
+          clockDisplay.textContent = formatClock(secondsElapsed);
+        }
+      }
+
+      if (startBtn) {
+        startBtn.addEventListener("click", function () {
+          if (timerId !== null) return;
+          timerId = window.setInterval(function () {
+            secondsElapsed += 1;
+            renderClock();
+          }, 1000);
+        });
+      }
+
+      if (pauseBtn) {
+        pauseBtn.addEventListener("click", function () {
+          if (timerId !== null) {
+            window.clearInterval(timerId);
+            timerId = null;
+          }
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", function () {
+          if (timerId !== null) {
+            window.clearInterval(timerId);
+            timerId = null;
+          }
+          secondsElapsed = 0;
+          renderClock();
+        });
+      }
+
+      if (toggleHalfBtn && periodBadge) {
+        toggleHalfBtn.addEventListener("click", function () {
+          isSecondHalf = !isSecondHalf;
+          periodBadge.textContent = isSecondHalf ? "2ND HALF" : "1ST HALF";
+          if (!isSecondHalf && secondsElapsed === 0) {
+            renderClock();
+          } else if (isSecondHalf && secondsElapsed < 45 * 60) {
+            secondsElapsed = 45 * 60;
+            renderClock();
+          }
+        });
+      }
+
+      renderClock();
+    })();
+  </script>
 </body>
 </html>
