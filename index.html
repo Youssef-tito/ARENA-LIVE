@@ -6545,170 +6545,70 @@ document.addEventListener('DOMContentLoaded', init);
   box.dataset.starsDone = "1";
 })();
 </script>
-<!-- =========================================================================
-     ARENA LIVE - SANDBOX & AD/REDIRECT GUARD ONLY
-     Put right before </body> in index.html
-     ========================================================================= -->
+<!-- ARENA LIVE - 600 STARS ONLY (NO CLICK BLOCKING) -->
 <style>
-  #al-sandbox-toast {
+  #al-stars-only-layer {
     position: fixed;
-    bottom: 16px;
-    right: 16px;
-    max-width: 340px;
-    padding: 11px 14px;
-    border-radius: 12px;
-    background: #0e0b27;
-    border: 1px solid #ff2bd6;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-    color: #ffffff;
-    font-family: 'Roboto Slab', 'Segoe UI', sans-serif;
-    font-size: 12px;
-    z-index: 999999;
-    display: none;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .al-only-star {
+    position: absolute;
+    line-height: 1;
+    will-change: transform, opacity;
+    animation: alOnlyStarTwinkle var(--al-d, 4s) ease-in-out var(--al-dl, 0s) infinite alternate;
+  }
+
+  @keyframes alOnlyStarTwinkle {
+    0%   { opacity: var(--al-min, 0.2); transform: scale(0.85); }
+    100% { opacity: var(--al-max, 0.95); transform: scale(1.15); }
   }
 </style>
 
-<div id="al-sandbox-toast" role="status" aria-live="polite"></div>
+<div id="al-stars-only-layer" aria-hidden="true"></div>
 
 <script>
 (function () {
   "use strict";
 
-  const BAD_WORDS = [
-    "popunder", "popup", "adcash", "adsterra", "propellerads", "hilltopads",
-    "juicyads", "exoclick", "trafficjunky", "1xbet", "xbet", "melbet",
-    "mostbet", "bet365", "casino", "free-robux", "claim-prize", "xxx",
-    "porn", "webcam", "nude", "hentai", "keygen", "crack-download"
-  ];
+  const box = document.getElementById("al-stars-only-layer");
+  if (!box || box.dataset.starsDone === "1") return;
 
-  const BAD_TLDS = [".xyz", ".click", ".top", ".loan", ".work", ".gq", ".tk", ".ml", ".cf", ".ga"];
+  const colors = ["#ffffff", "#c4b5fd", "#8b5cf6", "#ff2bd6", "#5eead4", "#93c5fd"];
+  const fragment = document.createDocumentFragment();
 
-  let toastTimer = null;
-  function notify(msg) {
-    const box = document.getElementById("al-sandbox-toast");
-    if (!box) return;
-    box.textContent = "🛡️ " + msg;
-    box.style.display = "block";
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      box.style.display = "none";
-    }, 3200);
+  for (let i = 0; i < 600; i++) {
+    const star = document.createElement("span");
+    star.className = "al-only-star";
+    star.textContent = "★";
+
+    const left = ((i * 73.13 + (i % 17) * 19.7) % 100).toFixed(2);
+    const top = ((i * 41.89 + (i % 23) * 13.3) % 100).toFixed(2);
+    const size = (8 + (i % 8) * 1.4).toFixed(1);
+    const color = colors[i % colors.length];
+
+    star.style.left = left + "%";
+    star.style.top = top + "%";
+    star.style.fontSize = size + "px";
+    star.style.color = color;
+    star.style.setProperty("--al-d", (2.5 + (i % 10) * 0.5).toFixed(2) + "s");
+    star.style.setProperty("--al-dl", ((i % 15) * 0.25).toFixed(2) + "s");
+    star.style.setProperty("--al-min", (0.15 + (i % 4) * 0.07).toFixed(2));
+    star.style.setProperty("--al-max", (0.55 + (i % 5) * 0.1).toFixed(2));
+
+    fragment.appendChild(star);
   }
 
-  function isBlockedUrl(rawUrl) {
-    if (!rawUrl || typeof rawUrl !== "string") return false;
-    const u = rawUrl.trim();
-    if (!u || u.startsWith("#") || u.startsWith("mailto:") || u.startsWith("tel:")) return false;
-    if (/^\s*javascript\s*:/i.test(u)) return true;
-
-    const lower = u.toLowerCase();
-    if (BAD_WORDS.some(w => lower.includes(w))) return true;
-
-    try {
-      const parsed = new URL(u, window.location.href);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return true;
-
-      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-      const selfHost = window.location.hostname.toLowerCase().replace(/^www\./, "");
-      if (selfHost && host === selfHost) return false;
-
-      if (BAD_TLDS.some(tld => host.endsWith(tld))) return true;
-    } catch (_) {
-      return true;
-    }
-    return false;
-  }
-
-  // Apply safe sandbox attributes to video/embed iframes without breaking playback
-  function applyIframeSandbox(iframe) {
-    if (!iframe || iframe.tagName !== "IFRAME") return;
-    const src = iframe.getAttribute("src") || "";
-
-    if (src && isBlockedUrl(src)) {
-      iframe.remove();
-      notify("Blocked suspicious iframe source.");
-      return;
-    }
-
-    if (!iframe.hasAttribute("sandbox")) {
-      iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-forms");
-    }
-    iframe.setAttribute("referrerpolicy", "no-referrer");
-  }
-
-  // Block popup windows
-  const nativeOpen = window.open.bind(window);
-  let lastPointerDown = 0;
-  document.addEventListener("pointerdown", () => {
-    lastPointerDown = Date.now();
-  }, true);
-
-  window.open = function (url, target, features) {
-    const u = typeof url === "string" ? url : (url && url.href ? url.href : "");
-    if (isBlockedUrl(u)) {
-      notify("Blocked suspicious popup redirect.");
-      return null;
-    }
-    if (Date.now() - lastPointerDown > 1400) {
-      notify("Blocked automatic popup window.");
-      return null;
-    }
-    return nativeOpen(url, target || "_blank", features);
-  };
-
-  // Block bad links on click
-  document.addEventListener("click", function (e) {
-    const link = e.target && e.target.closest ? e.target.closest("a[href]") : null;
-    if (!link) return;
-    const href = link.getAttribute("href");
-    if (isBlockedUrl(href)) {
-      e.preventDefault();
-      e.stopPropagation();
-      notify("Blocked bad redirect link.");
-    }
-  }, true);
-
-  // Watch newly added iframes or bad scripts
-  const observer = new MutationObserver(function (mutations) {
-    for (const m of mutations) {
-      for (const node of m.addedNodes) {
-        if (!node || node.nodeType !== 1) continue;
-
-        if (node.tagName === "IFRAME") {
-          applyIframeSandbox(node);
-        } else if (node.tagName === "SCRIPT") {
-          const src = node.getAttribute("src") || "";
-          if (src && isBlockedUrl(src)) {
-            node.remove();
-            notify("Blocked suspicious external script.");
-          }
-        }
-
-        if (node.querySelectorAll) {
-          node.querySelectorAll("iframe").forEach(applyIframeSandbox);
-          node.querySelectorAll("script[src]").forEach(sc => {
-            const s = sc.getAttribute("src") || "";
-            if (s && isBlockedUrl(s)) {
-              sc.remove();
-              notify("Blocked suspicious external script.");
-            }
-          });
-        }
-      }
-    }
-  });
-
-  function initGuard() {
-    document.querySelectorAll("iframe").forEach(applyIframeSandbox);
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initGuard);
-  } else {
-    initGuard();
-  }
+  box.appendChild(fragment);
+  box.dataset.starsDone = "1";
 })();
+</script>
 </script>
 </body>
 </html>
