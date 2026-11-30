@@ -6477,5 +6477,353 @@ document.addEventListener('DOMContentLoaded', init);
     vertical-align: middle;
   }
 </style>
+  <!-- =========================================================================
+     ARENA LIVE - 600 STARS NIGHT SKY + POPUP & BAD-REDIRECT SHIELD
+     Put right before </body> in index.html
+     ========================================================================= -->
+<style>
+  /* 600 Stars Layer */
+  #al-starfield-layer {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .al-star {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    will-change: transform, opacity;
+    animation: alStarTwinkle var(--al-dur, 4s) ease-in-out var(--al-delay, 0s) infinite alternate;
+  }
+
+  @keyframes alStarTwinkle {
+    0% {
+      opacity: var(--al-min-op, 0.2);
+      transform: scale(0.82) rotate(0deg);
+    }
+    50% {
+      opacity: var(--al-max-op, 0.95);
+      transform: scale(1.15) rotate(12deg);
+    }
+    100% {
+      opacity: var(--al-min-op, 0.28);
+      transform: scale(0.92) rotate(-10deg);
+    }
+  }
+
+  /* Shield Toast Banner */
+  #al-shield-toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    max-width: 360px;
+    padding: 12px 15px;
+    border-radius: 12px;
+    background: rgba(14, 11, 39, 0.96);
+    border: 1px solid rgba(255, 43, 214, 0.55);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 18px rgba(139, 92, 246, 0.35);
+    color: #f5f3ff;
+    font-family: 'Roboto Slab', 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    line-height: 1.45;
+    z-index: 999999;
+    display: none;
+    backdrop-filter: blur(10px);
+  }
+
+  #al-shield-toast strong {
+    color: #ff4d4d;
+    display: block;
+    margin-bottom: 3px;
+    letter-spacing: 0.4px;
+  }
+
+  #al-shield-toast .al-toast-domain {
+    color: #5eead4;
+    word-break: break-all;
+    font-family: monospace;
+    font-size: 11.5px;
+  }
+</style>
+
+<div id="al-starfield-layer" aria-hidden="true"></div>
+<div id="al-shield-toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =======================================================================
+     PART 1: 600 STARS GENERATOR (600 ★)
+     ======================================================================= */
+  function buildSixHundredStars() {
+    const container = document.getElementById("al-starfield-layer");
+    if (!container || container.dataset.built === "true") return;
+
+    const TOTAL_STARS = 600;
+    const palette = [
+      "#ffffff",
+      "#e0e7ff",
+      "#c4b5fd",
+      "#8b5cf6",
+      "#ff2bd6",
+      "#5eead4",
+      "#93c5fd",
+      "#f5d0fe"
+    ];
+
+    const fragment = document.createDocumentFragment();
+
+    for (let i = 0; i < TOTAL_STARS; i++) {
+      const star = document.createElement("span");
+      star.className = "al-star";
+      star.textContent = "★";
+
+      const x = ((i * 73.13 + (i % 17) * 19.7) % 100).toFixed(2);
+      const y = ((i * 41.89 + (i % 23) * 13.3) % 100).toFixed(2);
+      const size = (8 + (i % 9) * 1.45).toFixed(1);
+      const color = palette[i % palette.length];
+      const dur = (2.4 + (i % 11) * 0.55).toFixed(2) + "s";
+      const delay = ((i % 19) * 0.27).toFixed(2) + "s";
+      const minOp = (0.14 + (i % 5) * 0.06).toFixed(2);
+      const maxOp = (0.55 + (i % 5) * 0.1).toFixed(2);
+
+      star.style.left = x + "%";
+      star.style.top = y + "%";
+      star.style.fontSize = size + "px";
+      star.style.color = color;
+      star.style.setProperty("--al-dur", dur);
+      star.style.setProperty("--al-delay", delay);
+      star.style.setProperty("--al-min-op", minOp);
+      star.style.setProperty("--al-max-op", maxOp);
+
+      if (i % 7 === 0) {
+        star.style.textShadow = "0 0 8px " + color;
+      }
+
+      fragment.appendChild(star);
+    }
+
+    container.appendChild(fragment);
+    container.dataset.built = "true";
+  }
+
+  /* =======================================================================
+     PART 2: POPUP & BAD REDIRECT / AD SHIELD
+     ======================================================================= */
+  const BLOCKED_KEYWORDS = [
+    "popunder", "popup", "onclick", "adcash", "adsterra", "propellerads",
+    "hilltopads", "juicyads", "exoclick", "trafficjunky", "mgid", "taboola",
+    "outbrain", "xbet", "1xbet", "melbet", "mostbet", "bet365", "casino",
+    "spin", "bonus-win", "free-robux", "free-vbucks", "giftcard", "claim-prize",
+    "adult", "xxx", "porn", "sex", "cam", "webcam", "nude", "hentai",
+    "dating", "hookup", "milf", "onlyfans-leak", "crack-download", "keygen",
+    "virus", "cleaner", "update-flash", "your-device-infected"
+  ];
+
+  const TRUSTED_EXACT_HOSTS = new Set([
+    window.location.hostname
+  ].filter(Boolean));
+
+  let toastTimer = null;
+  function notifyBlocked(reason, targetUrl) {
+    const toast = document.getElementById("al-shield-toast");
+    if (!toast) return;
+
+    let cleanHost = "";
+    try {
+      cleanHost = targetUrl ? new URL(targetUrl, window.location.href).hostname : "";
+    } catch (_) {
+      cleanHost = String(targetUrl || "").slice(0, 60);
+    }
+
+    toast.innerHTML =
+      "<strong>🛡️ Arena Live Shield Blocked Redirect</strong>" +
+      "<span>" + escapeHtml(reason) + "</span>" +
+      (cleanHost ? '<span class="al-toast-domain">' + escapeHtml(cleanHost) + "</span>" : "");
+    toast.style.display = "block";
+
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.style.display = "none";
+    }, 3600);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function isSuspiciousUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string") return false;
+    const trimmed = rawUrl.trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("mailto:") || trimmed.startsWith("tel:")) {
+      return false;
+    }
+
+    if (/^\s*javascript\s*:/i.test(trimmed)) {
+      return true;
+    }
+
+    const lower = trimmed.toLowerCase();
+    for (let i = 0; i < BLOCKED_KEYWORDS.length; i++) {
+      if (lower.includes(BLOCKED_KEYWORDS[i])) {
+        return true;
+      }
+    }
+
+    try {
+      const parsed = new URL(trimmed, window.location.href);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return true;
+      }
+      const host = parsed.hostname.toLowerCase();
+      if (TRUSTED_EXACT_HOSTS.has(host)) return false;
+
+      // Flag common free/throwaway redirect TLDs or excessive ad query tokens
+      const badSuffixes = [".xyz", ".click", ".top", ".loan", ".work", ".gq", ".tk", ".ml", ".cf", ".ga"];
+      if (badSuffixes.some(sfx => host.endsWith(sfx))) {
+        return true;
+      }
+
+      const params = parsed.searchParams;
+      const adParams = ["utm_source", "aff", "affiliate", "clickid", "subid", "zoneid", "bannerid", "pop"];
+      let adParamCount = 0;
+      adParams.forEach(k => {
+        if (params.has(k)) adParamCount++;
+      });
+      if (adParamCount >= 2) return true;
+    } catch (_) {
+      return true;
+    }
+
+    return false;
+  }
+
+  // 1) Block unwanted window.open popups & ad redirects
+  const nativeOpen = window.open.bind(window);
+  let lastUserClickTime = 0;
+
+  document.addEventListener("pointerdown", () => {
+    lastUserClickTime = Date.now();
+  }, true);
+
+  window.open = function (url, target, features) {
+    const msSinceClick = Date.now() - lastUserClickTime;
+    const urlStr = typeof url === "string" ? url : (url && url.href ? url.href : "");
+
+    if (isSuspiciousUrl(urlStr)) {
+      notifyBlocked("Blocked suspicious ad/redirect popup.", urlStr);
+      return null;
+    }
+
+    // Block unprompted background/auto popups not tied to a fresh click
+    if (msSinceClick > 1400) {
+      notifyBlocked("Blocked automatic/unprompted popup window.", urlStr);
+      return null;
+    }
+
+    return nativeOpen(url, target || "_blank", features);
+  };
+
+  // 2) Intercept clicks on suspicious <a> links
+  document.addEventListener("click", function (event) {
+    const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    if (!anchor) return;
+
+    const href = anchor.getAttribute("href");
+    if (isSuspiciousUrl(href)) {
+      event.preventDefault();
+      event.stopPropagation();
+      notifyBlocked("Stopped navigation to flagged ad/redirect link.", href);
+    }
+  }, true);
+
+  // 3) Clean newly injected iframes / ad scripts
+  function sanitizeNode(node) {
+    if (!node || node.nodeType !== 1) return;
+
+    if (node.tagName === "IFRAME") {
+      const src = node.getAttribute("src") || "";
+      if (isSuspiciousUrl(src)) {
+        node.remove();
+        notifyBlocked("Removed suspicious iframe embed.", src);
+        return;
+      }
+      // Prevent top-level frame busting without breaking normal video players
+      const currentSandbox = node.getAttribute("sandbox");
+      if (currentSandbox === null && src) {
+        node.setAttribute("referrerpolicy", "no-referrer");
+      }
+    }
+
+    if (node.tagName === "SCRIPT") {
+      const src = node.getAttribute("src") || "";
+      if (src && isSuspiciousUrl(src)) {
+        node.remove();
+        notifyBlocked("Blocked suspicious external script.", src);
+      }
+    }
+  }
+
+  const domGuard = new MutationObserver(function (mutations) {
+    for (let i = 0; i < mutations.length; i++) {
+      const added = mutations[i].addedNodes;
+      for (let j = 0; j < added.length; j++) {
+        sanitizeNode(added[j]);
+        if (added[j].querySelectorAll) {
+          added[j].querySelectorAll("iframe[src], script[src]").forEach(sanitizeNode);
+        }
+      }
+    }
+  });
+
+  // 4) Periodic cleanup of fixed full-screen invisible clickjacking overlays
+  function cleanOverlayTraps() {
+    const all = document.querySelectorAll("div, section, a");
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (el.id === "al-starfield-layer" || el.id === "al-shield-toast") continue;
+
+      const cs = window.getComputedStyle(el);
+      if (cs.position !== "fixed" && cs.position !== "absolute") continue;
+
+      const z = parseInt(cs.zIndex, 10);
+      const rect = el.getBoundingClientRect();
+      const coversViewport = rect.width >= window.innerWidth * 0.85 && rect.height >= window.innerHeight * 0.85;
+      const invisibleTrap = parseFloat(cs.opacity) < 0.06 && coversViewport && z >= 50;
+
+      if (invisibleTrap) {
+        el.remove();
+        notifyBlocked("Removed invisible full-screen clickjacking layer.", window.location.href);
+      }
+    }
+  }
+
+  function initArenaProtectionAndStars() {
+    buildSixHundredStars();
+    document.querySelectorAll("iframe[src], script[src]").forEach(sanitizeNode);
+    domGuard.observe(document.documentElement, { childList: true, subtree: true });
+    setInterval(cleanOverlayTraps, 2500);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initArenaProtectionAndStars);
+  } else {
+    initArenaProtectionAndStars();
+  }
+})();
+</script>
 </body>
 </html>
