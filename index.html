@@ -6388,5 +6388,94 @@ document.addEventListener('DOMContentLoaded', init);
     }
   }
 </style>
+  <!-- Arena Live Navbar Logo Replacer (Put right before </body>) -->
+<script>
+(function () {
+  function createArenaLogoSVG() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 600 320");
+    svg.setAttribute("aria-label", "Arena Live");
+    svg.classList.add("al-injected-logo");
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="alNavRibbon" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#3b3bf0"/>
+          <stop offset="45%" stop-color="#a62be0"/>
+          <stop offset="75%" stop-color="#ff2bd6"/>
+          <stop offset="100%" stop-color="#3a0ff0"/>
+        </linearGradient>
+        <linearGradient id="alNavRibbon2" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ff2bd6"/>
+          <stop offset="50%" stop-color="#6a0dd8"/>
+          <stop offset="100%" stop-color="#0a10f0"/>
+        </linearGradient>
+        <filter id="alNavGlow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3" result="b"/>
+          <feMerge>
+            <feMergeNode in="b"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+      <g filter="url(#alNavGlow)" fill="none" stroke-linecap="round">
+        <path d="M120,160 C120,75 235,65 300,150 C365,235 480,235 480,150 C480,65 365,65 300,150 C235,235 120,255 120,160 Z"
+              stroke="url(#alNavRibbon)" stroke-width="42"/>
+        <path d="M120,160 C120,75 235,65 300,150 C365,235 480,235 480,150 C480,65 365,65 300,150 C235,235 120,255 120,160 Z"
+              stroke="url(#alNavRibbon2)" stroke-width="15" opacity="0.7"/>
+        <path d="M138,132 C162,82 232,78 282,130"
+              stroke="#ffffff" stroke-width="3.5" opacity="0.5"/>
+      </g>
+    `;
+    return svg;
+  }
+
+  function replaceNavbarBadge() {
+    if (document.querySelector(".al-injected-logo")) return true;
+
+    const candidates = Array.from(document.querySelectorAll("header *, nav *, [class*='nav'] *, [class*='header'] *"));
+
+    for (const el of candidates) {
+      if (el.closest(".al-injected-logo")) continue;
+      const rect = el.getBoundingClientRect();
+      const text = (el.textContent || "").trim();
+
+      const looksLikeBadge =
+        rect.width >= 16 && rect.width <= 70 &&
+        rect.height >= 16 && rect.height <= 70 &&
+        (text === "A" || text === "") &&
+        el.children.length <= 2;
+
+      if (looksLikeBadge) {
+        const logoSvg = createArenaLogoSVG();
+        el.replaceWith(logoSvg);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  if (!replaceNavbarBadge()) {
+    const observer = new MutationObserver(() => {
+      if (replaceNavbarBadge()) {
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(() => observer.disconnect(), 8000);
+  }
+})();
+</script>
+
+<style>
+  .al-injected-logo {
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: middle;
+  }
+</style>
 </body>
 </html>
