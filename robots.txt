@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://footime.dpdns.org/sitemap.xml
+Sitemap: https://arenalive.dpdns.org/sitemap.xml
