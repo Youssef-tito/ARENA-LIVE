@@ -1,6 +1,6 @@
 const ALLOWED_ORIGINS = [
-  "https://footime.dpdns.org",
-  "https://www.footime.dpdns.org",
+  "https://arenalive.dpdns.org",
+  "https://www.arenalive.dpdns.org",
   "https://youssef-tito.github.io",
   "http://localhost:3000",
   "http://127.0.0.1:5500"
