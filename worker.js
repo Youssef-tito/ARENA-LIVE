@@ -1,6 +1,6 @@
 const DEFAULT_ALLOWED_ORIGINS = [
-  "https://footime.dpdns.org",
-  "https://www.footime.dpdns.org",
+  "https://arenalive.dpdns.org",
+  "https://www.arenalive.dpdns.org",
   "https://youssef-tito.github.io",
   "http://localhost:3000",
   "http://127.0.0.1:5500"
@@ -22,7 +22,7 @@ function buildCorsHeaders(request, env) {
   const isAllowed = allowed.includes("*") || allowed.includes(origin);
 
   return {
-    "Access-Control-Allow-Origin": isAllowed ? origin || "*" : allowed[0] || "https://footime.dpdns.org",
+    "Access-Control-Allow-Origin": isAllowed ? origin || "*" : allowed[0] || "https://arenalive.dpdns.org",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin",
