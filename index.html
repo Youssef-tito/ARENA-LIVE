@@ -7211,5 +7211,63 @@ document.addEventListener('DOMContentLoaded', init);
   }
 })();
 </script>
+<!-- =========================================================================
+     ARENA LIVE - STRICT POPUP BLOCKER (KEEPS MOVIES WORKING)
+     Put right before </body> in index.html
+     ========================================================================= -->
+<style>
+  #al-strict-pop-toast {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    max-width: 340px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #0e0b27;
+    border: 1px solid #ff2bd6;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+    font-family: 'Roboto Slab', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    z-index: 999999;
+    display: none;
+  }
+</style>
+
+<div id="al-strict-pop-toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  let popTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("al-strict-pop-toast");
+    if (!el) return;
+    el.textContent = "🛡️ " + msg;
+    el.style.display = "block";
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => {
+      el.style.display = "none";
+    }, 2800);
+  }
+
+  const nativeWindowOpen = window.open.bind(window);
+  let lastTapTime = 0;
+
+  document.addEventListener("pointerdown", () => {
+    lastTapTime = Date.now();
+  }, true);
+
+  window.open = function (url, target, features) {
+    // Allow only when triggered right after an explicit user pointer event
+    if (Date.now() - lastTapTime > 900) {
+      showToast("Blocked automatic popup redirect");
+      return null;
+    }
+    return nativeWindowOpen(url, target || "_blank", features);
+  };
+})();
+</script>
 </body>
 </html>
