@@ -6823,5 +6823,203 @@ document.addEventListener('DOMContentLoaded', init);
   }
 })();
 </script>
+  <!-- =========================================================================
+     ARENA LIVE - BLOCK "LUST GODDESS" + AD/BAD-SITE GUARD
+     Put right before </body> in index.html
+     ========================================================================= -->
+<style>
+  #al-lust-shield-toast {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    max-width: 360px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #0e0b27;
+    border: 1px solid #ff2bd6;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+    font-family: 'Roboto Slab', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    line-height: 1.4;
+    z-index: 999999;
+    display: none;
+  }
+
+  #al-lust-shield-toast span {
+    display: block;
+    color: #5eead4;
+    font-family: monospace;
+    font-size: 11px;
+    margin-top: 3px;
+    word-break: break-all;
+  }
+</style>
+
+<div id="al-lust-shield-toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const BLOCKED_TERMS = [
+    "lust goddess", "lustgoddess", "lust-goddess",
+    "popunder", "popads", "popup", "onclick", "adcash", "adsterra",
+    "propellerads", "hilltopads", "juicyads", "exoclick", "trafficjunky",
+    "mgid", "taboola", "outbrain", "revcontent", "pushame", "evadav",
+    "clickadu", "richpush", "mondiad", "galaksion", "zeropark",
+    "1xbet", "xbet", "melbet", "mostbet", "bet365", "parimatch", "casino",
+    "spin-win", "bonus-win", "free-robux", "free-vbucks", "claim-prize",
+    "giftcard", "xxx", "porn", "cam4", "chaturbate", "stripchat",
+    "livejasmin", "onlyfans", "nude", "hentai", "keygen", "crack-download",
+    "your-device-infected", "virus-alert", "update-chrome"
+  ];
+
+  const BLOCKED_TLDS = [
+    ".xyz", ".click", ".top", ".loan", ".work", ".gq", ".tk", ".ml", ".cf", ".ga", ".icu", ".buzz"
+  ];
+
+  let toastTimer = null;
+  function notifyBlocked(label, rawUrl) {
+    const box = document.getElementById("al-lust-shield-toast");
+    if (!box) return;
+
+    let hostInfo = "";
+    try {
+      if (rawUrl) hostInfo = new URL(rawUrl, window.location.href).hostname;
+    } catch (_) {
+      hostInfo = String(rawUrl || "").slice(0, 60);
+    }
+
+    box.innerHTML = "🛡️ " + label + (hostInfo ? "<span>" + hostInfo + "</span>" : "");
+    box.style.display = "block";
+
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      box.style.display = "none";
+    }, 3200);
+  }
+
+  function isSameSite(urlObj) {
+    const currentHost = window.location.hostname.toLowerCase().replace(/^www\./, "");
+    const targetHost = urlObj.hostname.toLowerCase().replace(/^www\./, "");
+    if (!currentHost || !targetHost) return true;
+    return targetHost === currentHost || targetHost.endsWith("." + currentHost);
+  }
+
+  function isBlockedUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string") return false;
+    const u = rawUrl.trim();
+
+    if (!u || u.startsWith("#") || u.startsWith("mailto:") || u.startsWith("tel:")) {
+      return false;
+    }
+    if (/^\s*javascript\s*:/i.test(u)) {
+      return true;
+    }
+
+    const lower = u.toLowerCase();
+    for (let i = 0; i < BLOCKED_TERMS.length; i++) {
+      if (lower.includes(BLOCKED_TERMS[i])) {
+        return true;
+      }
+    }
+
+    try {
+      const parsed = new URL(u, window.location.href);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return true;
+      }
+      if (isSameSite(parsed)) {
+        return false;
+      }
+
+      const host = parsed.hostname.toLowerCase();
+      if (BLOCKED_TLDS.some(tld => host.endsWith(tld))) {
+        return true;
+      }
+
+      const params = parsed.searchParams;
+      const adKeys = ["utm_source", "aff", "affiliate", "clickid", "subid", "zoneid", "bannerid", "ad_id", "pop"];
+      let hits = 0;
+      for (let i = 0; i < adKeys.length; i++) {
+        if (params.has(adKeys[i])) hits++;
+      }
+      if (hits >= 2) return true;
+    } catch (_) {
+      return true;
+    }
+
+    return false;
+  }
+
+  const originalWindowOpen = window.open.bind(window);
+  let lastGestureTime = 0;
+
+  document.addEventListener("pointerdown", () => {
+    lastGestureTime = Date.now();
+  }, true);
+
+  window.open = function (url, target, features) {
+    const strUrl = typeof url === "string" ? url : (url && url.href ? url.href : "");
+    if (isBlockedUrl(strUrl)) {
+      notifyBlocked("Blocked Lust Goddess / ad popup", strUrl);
+      return null;
+    }
+    if (Date.now() - lastGestureTime > 1500) {
+      notifyBlocked("Blocked automatic popup window", strUrl);
+      return null;
+    }
+    return originalWindowOpen(url, target || "_blank", features);
+  };
+
+  document.addEventListener("click", function (event) {
+    const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    if (!anchor) return;
+
+    const href = anchor.getAttribute("href");
+    const linkText = (anchor.textContent || "").toLowerCase();
+    if (isBlockedUrl(href) || linkText.includes("lust goddess") || linkText.includes("lustgoddess")) {
+      event.preventDefault();
+      event.stopPropagation();
+      notifyBlocked("Blocked Lust Goddess / redirect link", href);
+    }
+  }, true);
+
+  function checkNode(el) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.tagName === "SCRIPT" || el.tagName === "IFRAME") {
+      const src = el.getAttribute("src") || "";
+      if (src && isBlockedUrl(src)) {
+        el.remove();
+        notifyBlocked("Blocked blocked-site embed/script", src);
+      }
+    }
+  }
+
+  const domWatcher = new MutationObserver(function (mutations) {
+    for (const m of mutations) {
+      for (const node of m.addedNodes) {
+        if (!node || node.nodeType !== 1) continue;
+        checkNode(node);
+        if (node.querySelectorAll) {
+          node.querySelectorAll("script[src], iframe[src]").forEach(checkNode);
+        }
+      }
+    }
+  });
+
+  function initGuard() {
+    document.querySelectorAll("script[src], iframe[src]").forEach(checkNode);
+    domWatcher.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initGuard);
+  } else {
+    initGuard();
+  }
+})();
+</script>
 </body>
 </html>
