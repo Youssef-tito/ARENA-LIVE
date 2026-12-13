@@ -7021,5 +7021,195 @@ document.addEventListener('DOMContentLoaded', init);
   }
 })();
 </script>
+  <!-- =========================================================================
+     ARENA LIVE - STRONG POPUP & LUST GODDESS GUARD (FOR MOVIE PAGES)
+     Put right before </body> in index.html
+     ========================================================================= -->
+<style>
+  #al-hard-shield {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    max-width: 360px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #0e0b27;
+    border: 1px solid #ff2bd6;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+    font-family: 'Roboto Slab', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    line-height: 1.4;
+    z-index: 999999;
+    display: none;
+  }
+
+  #al-hard-shield span {
+    display: block;
+    color: #5eead4;
+    font-family: monospace;
+    font-size: 11px;
+    margin-top: 3px;
+    word-break: break-all;
+  }
+</style>
+
+<div id="al-hard-shield" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const BLOCKED_WORDS = [
+    "lust goddess", "lustgoddess", "lust-goddess", "lust",
+    "popunder", "popads", "popup", "onclick", "adcash", "adsterra",
+    "propellerads", "hilltopads", "juicyads", "exoclick", "trafficjunky",
+    "mgid", "taboola", "outbrain", "revcontent", "pushame", "evadav",
+    "clickadu", "richpush", "mondiad", "galaksion", "zeropark",
+    "1xbet", "xbet", "melbet", "mostbet", "bet365", "parimatch", "casino",
+    "free-robux", "free-vbucks", "claim-prize", "giftcard",
+    "xxx", "porn", "cam4", "chaturbate", "stripchat", "livejasmin",
+    "onlyfans", "nude", "hentai", "keygen", "crack-download"
+  ];
+
+  const BLOCKED_TLDS = [
+    ".xyz", ".click", ".top", ".loan", ".work", ".gq", ".tk", ".ml", ".cf", ".ga", ".icu", ".buzz"
+  ];
+
+  let shieldTimer = null;
+  function alertBlocked(msg, url) {
+    const el = document.getElementById("al-hard-shield");
+    if (!el) return;
+
+    let host = "";
+    try {
+      if (url) host = new URL(url, window.location.href).hostname;
+    } catch (_) {
+      host = String(url || "").slice(0, 60);
+    }
+
+    el.innerHTML = "🛡️ " + msg + (host ? "<span>" + host + "</span>" : "");
+    el.style.display = "block";
+
+    clearTimeout(shieldTimer);
+    shieldTimer = setTimeout(() => {
+      el.style.display = "none";
+    }, 3200);
+  }
+
+  function isOwnDomain(u) {
+    const cur = window.location.hostname.toLowerCase().replace(/^www\./, "");
+    const tgt = u.hostname.toLowerCase().replace(/^www\./, "");
+    if (!cur || !tgt) return true;
+    return tgt === cur || tgt.endsWith("." + cur);
+  }
+
+  function shouldBlock(raw) {
+    if (!raw || typeof raw !== "string") return false;
+    const s = raw.trim();
+    if (!s || s.startsWith("#") || s.startsWith("mailto:") || s.startsWith("tel:")) return false;
+    if (/^\s*javascript\s*:/i.test(s)) return true;
+
+    const low = s.toLowerCase();
+    for (let i = 0; i < BLOCKED_WORDS.length; i++) {
+      if (low.includes(BLOCKED_WORDS[i])) return true;
+    }
+
+    try {
+      const parsed = new URL(s, window.location.href);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return true;
+      if (isOwnDomain(parsed)) return false;
+
+      const host = parsed.hostname.toLowerCase();
+      if (BLOCKED_TLDS.some(t => host.endsWith(t))) return true;
+    } catch (_) {
+      return true;
+    }
+    return false;
+  }
+
+  // 1) Override window.open strictly
+  const origOpen = window.open.bind(window);
+  let lastClickAt = 0;
+  document.addEventListener("pointerdown", () => { lastClickAt = Date.now(); }, true);
+
+  window.open = function (url, target, features) {
+    const u = typeof url === "string" ? url : (url && url.href ? url.href : "");
+    if (shouldBlock(u)) {
+      alertBlocked("Blocked Lust Goddess / ad popup", u);
+      return null;
+    }
+    if (Date.now() - lastClickAt > 1200) {
+      alertBlocked("Blocked automatic popup", u);
+      return null;
+    }
+    return origOpen(url, target || "_blank", features);
+  };
+
+  // 2) Block bad links on click
+  document.addEventListener("click", function (e) {
+    const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    const href = a.getAttribute("href");
+    const txt = (a.textContent || "").toLowerCase();
+    if (shouldBlock(href) || txt.includes("lust goddess") || txt.includes("lustgoddess")) {
+      e.preventDefault();
+      e.stopPropagation();
+      alertBlocked("Blocked Lust Goddess / redirect link", href);
+    }
+  }, true);
+
+  // 3) Restrict popups on iframes (without allow-popups)
+  function hardenIframe(frame) {
+    if (!frame || frame.tagName !== "IFRAME") return;
+    const src = frame.getAttribute("src") || "";
+    if (src && shouldBlock(src)) {
+      frame.remove();
+      alertBlocked("Blocked ad/bad iframe", src);
+      return;
+    }
+    if (!frame.hasAttribute("sandbox")) {
+      frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
+    }
+  }
+
+  const obs = new MutationObserver(function (mutations) {
+    for (const m of mutations) {
+      for (const n of m.addedNodes) {
+        if (!n || n.nodeType !== 1) continue;
+        if (n.tagName === "IFRAME") hardenIframe(n);
+        if (n.tagName === "SCRIPT") {
+          const s = n.getAttribute("src") || "";
+          if (s && shouldBlock(s)) {
+            n.remove();
+            alertBlocked("Blocked ad script", s);
+          }
+        }
+        if (n.querySelectorAll) {
+          n.querySelectorAll("iframe").forEach(hardenIframe);
+          n.querySelectorAll("script[src]").forEach(sc => {
+            const s = sc.getAttribute("src") || "";
+            if (s && shouldBlock(s)) {
+              sc.remove();
+              alertBlocked("Blocked ad script", s);
+            }
+          });
+        }
+      }
+    }
+  });
+
+  function init() {
+    document.querySelectorAll("iframe").forEach(hardenIframe);
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
 </body>
 </html>
